@@ -1,6 +1,6 @@
 # SkillChain — Project Log
 
-**Last updated:** 24 September 2026
+**Last updated:** 16 November 2026
 
 This file records what SkillChain is, how the design arrived at its current shape, what
 has actually been built, and what happens next. It is the document to read first when
@@ -12,13 +12,14 @@ returning to this project after a break.
 
 | | |
 |---|---|
-| **Phase** | The HTTP surface is complete and verified end to end; only the documents remain |
-| **Branch** | `main` — nothing outstanding |
-| **Merged so far** | 7 pull requests, plus the attestation and route work committed straight to `main` |
-| **Tests** | 344 passing (`pytest`, 17 s) |
+| **Phase** | K, the documents: six of ten merged in #8, four still to write, and three of the merged ones to correct (§6) |
+| **Branch** | `main`, level with `origin/main` at the merge of #8 — nothing outstanding |
+| **Merged so far** | 8 pull requests, plus the attestation, route and sign-in work committed straight to `main` |
+| **Tests** | 366 passing (`pytest`, about 20 s) |
 | **Runtime** | Python 3.14.6 · FastAPI 0.136 · SQLAlchemy 2.0 · PostgreSQL 18 (Docker) · git 2.49 |
 | **Working endpoints** | The whole API: OAuth and `/auth/me`, profile settings, the project routes, the public profile, report and attestation routes, and the well-known signing key |
-| **Not yet built** | The `docs/` set — proposal, requirements, architecture, UML diagrams, wireframes |
+| **Not yet built** | `docs/` 06 wireframes, 08 testing, 09 verifying a report, 10 authorship signals |
+| **Known defects** | Six, none blocking; listed in §7 with file and line |
 
 ---
 
@@ -123,7 +124,8 @@ contest by pointing at the same history — never presented as an "AI score".
 Authenticated via the user's stored token (5000 req/hr) when linked; unauthenticated
 public-only (60 req/hr) otherwise. **Note:** the OAuth scope currently requested is
 `read:user user:email`, which does not grant repository contents, so private-repository
-analysis is not yet actually available — see §7.
+analysis is not available. Since `6f746d9` the 404 message says so plainly in both modes
+rather than telling people to link GitHub — see §8.
 
 ### 2.7 AI provider — provider-agnostic, xAI default
 
@@ -276,6 +278,45 @@ Then the pipeline that drives all of it:
   marked pending with no proof in the log is marked failed, and an anchor that arrives but
   cannot be committed stays pending rather than claiming a success nobody could verify.
 
+### Committed straight to `main` — sign-in and verification fixes
+
+Four fixes found while writing the documents, each with tests that were also run against
+the code before the change to confirm they fail there.
+
+- **`8219690` — accounts are identified only by verified email.** Signing in with a new
+  Google or GitHub identity used to join any account with the same address, verified or
+  not, which let whoever typed an address into a profile take the account that held it.
+  An address now identifies an account, existing or new, only once the provider has
+  verified it: Google's `verified_email`, and for GitHub the `verified` flag from
+  `/user/emails`, which is now read on every sign-in. The `{login}@github.placeholder`
+  stand-in is gone. A refusal is a 403 that reads the same whether or not an account holds
+  the address. Returning users are still found by the provider's own id first.
+- **`f78380b` — a signed, short-lived OAuth state bound to the browser.** Nothing tied a
+  callback to the browser that started the sign-in, so a login could be forged. The state
+  is now a ten-minute signed token naming its purpose and provider, checked before the
+  provider's code is exchanged. It also carries the hash of a nonce the frontend keeps,
+  because a signed state alone can be requested by an attacker and planted. Nothing is
+  stored server-side. This changes the frontend contract; see §6.
+- **`b8f319e` — verify commands that actually verify.** The attestation endpoint served
+  `git verify-commit` without telling git which key to trust, and git refuses outright:
+  `gpg.ssh.allowedSignersFile needs to be configured and exist`. The commands now fetch the
+  key from the deployment's well-known URL and pass it with `-c gpg.ssh.allowedSignersFile`,
+  one command per line, hashing the bytes out of the commit object. Their test now runs the
+  served commands in a shell against a real signed log and requires them to fail with any
+  other key, instead of comparing the command text.
+- **`6f746d9` — private repositories are stated as unsupported.** A GitHub 404 used to tell
+  people to link their account to analyse private repositories, which the token's scope
+  cannot do. The message is now the same with or without a token.
+
+### PR #8 — `feature/proposal-docs-and-diagrams`
+
+The first six documents, written against the code rather than the plan: 01 proposal with
+numbered requirements and statuses, 02 stack, 03 architecture, 04 database, 05 the use
+case, activity and class diagrams, and 07 the API. Every diagram was parsed and rendered,
+every relative link and anchor checked, and the endpoint table diffed against the
+application's route table. Merged knowingly incomplete, with the gaps written into the pull
+request description; §6 lists them.
+
 ### Also completed outside the PR sequence
 
 - **The hardcoded Google OAuth credentials are out of source.** `routes/auth.py` previously
@@ -299,10 +340,10 @@ Then the pipeline that drives all of it:
 | `models/` | `user`, `project`, `repo_snapshot`, `analysis_report`, `skill_assessment` — complete |
 | `migrations/` | Alembic configured; baseline + pipeline migrations |
 | `schemas/` | `auth`, `projects`, `reports`, `profiles` — complete |
-| `routes/auth.py` | **Complete** — Google + GitHub OAuth, `/auth/me`, fully typed |
+| `routes/auth.py` | **Complete** — Google + GitHub OAuth with a nonce-bound state, `/auth/me`, profile settings, GitHub unlink |
 | `routes/projects.py` | **Complete** — submit, list, read, delete, re-analyze, report |
 | `routes/public.py` | **Complete** — profiles, reports, attestation, no account needed |
-| `services/auth_service.py` | **Complete** — JWT, `get_current_user`, get-or-create with account linking |
+| `services/auth_service.py` | **Complete** — JWT, `get_current_user`, OAuth state, get-or-create linking only by verified email |
 | `services/github_service.py` | **Complete** — ingestion, sampling, typed errors |
 | `services/authorship_service.py` | **Complete** — the five deterministic signals |
 | `services/ai_service.py` | **Complete** — provider protocol, span validation, retry |
@@ -312,8 +353,8 @@ Then the pipeline that drives all of it:
 | `services/analysis_service.py` | **Complete** — `run_pipeline`, status transitions, failure capture |
 | `services/profile_service.py` | **Complete** — public skill aggregation, computed on read |
 | `scripts/upgrade_timestamps.py` | **Complete** — scheduled job completing pending Bitcoin anchors |
-| `tests/` | 344 tests across auth, schemas, ingestion, authorship, analysis, attestation, timestamping, the pipeline, profiles and every route |
-| `docs/` | **Does not exist yet** — Phase K |
+| `tests/` | 366 tests across auth, schemas, ingestion, authorship, analysis, attestation, timestamping, the pipeline, profiles and every route |
+| `docs/` | **Partial** — 01, 02, 03, 04, 05, 07 merged; 06, 08, 09, 10 not written |
 
 ---
 
@@ -332,18 +373,71 @@ Then the pipeline that drives all of it:
 | H | `analysis_service.py` + `profile_service.py` | ✅ Done |
 | I | Routes — projects, reports, public | ✅ Done |
 | J | Full test suite across the pipeline | ✅ Done |
-| **K** | **`docs/` — proposal, architecture, UML diagrams, wireframes** | ⬅ **Next** |
+| **K** | **`docs/` — proposal, architecture, UML diagrams, wireframes** | ⬅ **In progress** — 6 of 10 merged |
 
 ---
 
 ## 6. What happens next, and how
 
-### Phase K — the documents
+### Phase K — finishing the documents
 
-The `docs/` set: the proposal, the requirements, the architecture and the authorship
-signals, with the use case, activity and class diagrams and the interface wireframes.
-Nothing in the codebase blocks it, and it is the last deliverable outstanding. It is
-large enough to want a branch of its own rather than landing piecemeal on `main`.
+The plan of record calls for ten documents. Six are on `main`. The rest of the work is one
+branch, cut from `main`, for example `feature/remaining-project-docs`:
+
+**Write the four missing documents.** 01 already links to all four, so those links are
+broken until they exist.
+
+| File | Covers |
+|---|---|
+| `docs/06-wireframes.md` | Login, Dashboard (project list and status), Submit Project, Report detail (highlighted code spans, authorship panel, provenance footer, verify block, re-run), Public Profile, Settings. ASCII in fenced blocks under 100 columns, each screen annotated with the endpoint and fields behind it: the submit form is exactly `ProjectCreate`, settings is `PATCH /auth/me/profile` and `DELETE /auth/github/unlink`, the dashboard polls `GET /projects`. Sign-in must show the nonce flow below. |
+| `docs/08-testing.md` | Map each FR-n and NFR-n in 01 to the test files that cover it, plus the strategy: SQLite with foreign keys on, stubs only at the network boundary, the end-to-end walk, negative controls. State the test count here and nowhere else in `docs/`. |
+| `docs/09-verifying-a-report.md` | How a stranger checks a report: bash and PowerShell variants, the signature, the hash, and the OpenTimestamps proof. 01's FR-21 row links to `09-verifying-a-report.md#a-known-gap`, so either give 09 a heading "A known gap" or change that link. |
+| `docs/10-authorship-signals.md` | The five signals with their real thresholds from `services/authorship_service.py` (`LARGE_COMMIT_MULTIPLE = 10`, `LARGE_COMMIT_MIN_LINES = 500`, the one-hour burst window, the `CODING_AGENTS` markers, the `GENERATORS` list), what each deliberately does not claim, and why there is no AI-code detector. Cite Weber-Wulff et al. (arXiv 2306.15666) for detector accuracy and Liang et al. (arXiv 2304.02819) for the 61.22% false-positive rate on non-native writing; 02 already cites both correctly. |
+
+**Correct the merged documents.** They predate the four fixes in §3.
+
+- **01** — FR-1 and FR-2 rows: verified-email matching and the state. FR-21: now built,
+  noting the served commands need a POSIX shell. NFR-4: same.
+- **03** — §3.3 sign-in sequence has no state or nonce; §3.6 security list lacks both
+  sign-in protections; the last bullet of §3.7 calls the verify commands incomplete.
+- **04** — users entity, "Email is the join": now only a verified email.
+- **07** — §7.1 status table lacks the 403 for an unverified email and the 400 for a bad
+  state. §7.3: the `nonce` query parameter, the `{code, state, nonce}` callback body, and
+  the account-matching paragraph. §7.5: the attestation `verify_commands` description.
+  §7.7: delete the verify-command bullet; the profile-slug bullet is still true.
+
+**Check every document before committing it.** The checks that were run on #8:
+
+- *Diagrams.* Extract every ```` ```mermaid ```` block, then parse and render each one
+  with Mermaid 10.9.1 loaded as an ES module from
+  `cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs`. The page has to be served
+  over HTTP (for example `python -m http.server`), because a browser will not run module
+  scripts from a `file://` page. Use classic syntax only, quote labels with punctuation,
+  and never use `end` as a node id.
+- *Links.* Check every relative link and `#anchor` against GitHub's heading slugs:
+  lowercase, punctuation other than hyphens removed, spaces to hyphens. Numbered headings
+  keep their digits, so `## 2.3 Why git` becomes `#23-why-git`.
+- *Endpoints.* Diff the table in 07 against `main.app.routes`; all eighteen must match.
+- *Commands.* Run every command a document tells a reader to run before it goes in. For
+  09 in Windows PowerShell 5.1, hash the checked-out file with
+  `Get-FileHash -Algorithm SHA256` rather than piping `git show` output, which PowerShell
+  re-encodes; the log's `reports/** -text` attribute keeps the checkout byte-exact. That is
+  the PowerShell route that has actually been verified.
+
+Then update this log and merge through a pull request.
+
+### The frontend contract changed
+
+Sign-in changed in `f78380b`, before any frontend exists, and the wireframes should show it:
+
+1. The frontend makes a random nonce of 16–128 characters (`crypto.getRandomValues`) and
+   keeps it for the length of the sign-in, for example in `sessionStorage`.
+2. `GET /auth/{provider}/url?nonce=…` returns the consent URL, which carries a signed state.
+3. The provider redirects back with `code` and `state`.
+4. The frontend posts `{code, state, nonce}` to `POST /auth/{provider}/callback`.
+
+A missing or wrong nonce, an expired or forged state, or a state for the other provider is
+a **400**. A provider address that is not verified is a **403**.
 
 ### What I and J turned out to be
 
@@ -373,13 +467,46 @@ into the walk would buy coverage of parsing that is tested a layer down.
 
 ---
 
-## 7. Open decisions
+## 7. Known defects
+
+Recorded here the moment they are found, so a later session cannot lose them. None blocks
+the documents.
+
+- **A profile address cannot be cleared.** `routes/auth.py:193` checks uniqueness without
+  excluding `None`, so `{"profile_slug": null}` matches every other account without an
+  address and is refused with `409 The profile URL 'None' is already taken`. Skip the check
+  for `None` and add a test.
+- **Failed publication is never retried.** `services/analysis_service.py:137` and `:159`
+  record `failed` attestation and timestamp states, and nothing retries them, although the
+  module docstring says they "can be retried later". `scripts/upgrade_timestamps.py`
+  only picks up `pending` proofs. Appends are idempotent, so extending the job to retry is
+  safe.
+- **The log's write lock is per process.** `services/attestation_service.py:47` serialises
+  commits inside the API process, but `scripts/upgrade_timestamps.py` writes to the same
+  repository from another process. A collision fails one write; if the loser is the API,
+  that report's attestation is recorded `failed` and, per the previous item, stays so.
+- **A restart strands work in flight.** The pipeline runs as a `BackgroundTasks` job in the
+  API process. A project caught mid-run keeps its in-flight status, and
+  `routes/projects.py:29` (`IN_FLIGHT`) then refuses re-analysis with 409, so it can only
+  be deleted. A startup sweep marking in-flight projects failed would fix it.
+- **Two test fixtures use an evidence type the API rejects.** `"type": "file"` in
+  `tests/test_analysis_service.py:86` and `tests/test_attestation_service.py:28`. The
+  validator would never store it, but these fixtures bypass the validator, so they build
+  reports `ReportOut` would refuse to serve. Change both to `"source"`.
+- **A stale comment.** `models/repo_snapshot.py:8` says authenticated fetching reaches
+  private repositories; the scope does not allow it.
+
+---
+
+## 8. Open decisions
 
 - **The GitHub OAuth scope does not cover private repositories.** `routes/auth.py` requests
-  `read:user user:email`, so a linked token today buys only the higher rate limit. Either add
-  the `repo` scope (a broad grant the user must accept), register a GitHub App with read-only
-  contents permission (the proper route, more work), or state plainly that private-repository
-  analysis is deferred.
+  `read:user user:email`, so a linked token today buys only the higher rate limit. The
+  messages now say private repositories are unsupported; the decision left is whether to
+  support them, by the broad `repo` scope or by a GitHub App with read-only contents
+  permission (the proper route, more work).
+- **Renaming the repository.** Only the folder and the GitHub repository carry
+  "SkillChain-Backend"; nothing in the code does. Undecided.
 - **`User.github_access_token` is stored in plaintext.** Encrypt at rest with a Fernet key,
   store only short-lived tokens, or accept and document it.
 - **Signing-key custody and rotation.** Rotation needs `allowed_signers` to retain old keys
@@ -396,7 +523,7 @@ into the walk would buy coverage of parsing that is tested a layer down.
 
 ---
 
-## 8. Running it locally
+## 9. Running it locally
 
 Start the database:
 
