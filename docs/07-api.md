@@ -129,7 +129,7 @@ unchanged.
 
 | Field | Rules |
 |---|---|
-| `profile_slug` | 3–39 characters: lowercase letters, digits and single hyphens, not starting or ending with a hyphen. Stored lowercased. Words the frontend routes on — `admin`, `api`, `auth`, `dashboard`, `login`, `logout`, `me`, `new`, `profile`, `profiles`, `project`, `projects`, `public`, `report`, `reports`, `settings`, `signup`, `skillchain`, `verify` — are reserved |
+| `profile_slug` | 3–39 characters: lowercase letters, digits and single hyphens, not starting or ending with a hyphen. Stored lowercased. Words the frontend routes on — `admin`, `api`, `auth`, `dashboard`, `login`, `logout`, `me`, `new`, `profile`, `profiles`, `project`, `projects`, `public`, `report`, `reports`, `settings`, `signup`, `skillchain`, `verify` — are reserved. `null` gives the address up |
 | `profile_is_public` | Publishing requires an address |
 
 Responds with the updated account, as `GET /auth/me`.
@@ -137,7 +137,7 @@ Responds with the updated account, as `GET /auth/me`.
 Errors:
 
 - `409` — the address belongs to someone else.
-- `400` — publishing without an address. A public profile with nowhere to be served would be
+- `400` — publishing without an address, or giving up the address of a published profile. A public profile with nowhere to be served would be
   silently invisible, so the request is refused rather than accepted as a no-op.
 - `422` — an invalid or reserved slug, or an unknown field.
 
@@ -400,7 +400,3 @@ broken, and the caller did nothing wrong.
   `error: gpg.ssh.allowedSignersFile needs to be configured and exist for ssh signature verification`.
   The commands also chain with `&&` and use `sha256sum`, neither of which works in Windows
   PowerShell 5.1. [09](09-verifying-a-report.md) gives a procedure that works on both.
-- **A profile address cannot be cleared.** Sending `"profile_slug": null` is answered `409`
-  with `The profile URL 'None' is already taken` whenever any other account has no address —
-  which in practice is always. Withdrawing a profile with `"profile_is_public": false` works as
-  documented.

@@ -192,14 +192,17 @@ def update_profile_settings(
 
     if "profile_slug" in settings:
         slug = settings["profile_slug"]
-        taken = (
-            db.query(User)
-            .filter(User.profile_slug == slug, User.id != current_user.id)
-            .first()
-        )
-        if taken is not None:
-            raise HTTPException(status.HTTP_409_CONFLICT,
-                                f"The profile URL '{slug}' is already taken")
+        # None gives the address up. It is not itself an address, so it cannot
+        # collide with the other accounts that have none.
+        if slug is not None:
+            taken = (
+                db.query(User)
+                .filter(User.profile_slug == slug, User.id != current_user.id)
+                .first()
+            )
+            if taken is not None:
+                raise HTTPException(status.HTTP_409_CONFLICT,
+                                    f"The profile URL '{slug}' is already taken")
         current_user.profile_slug = slug
 
     if "profile_is_public" in settings:

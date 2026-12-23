@@ -33,6 +33,36 @@ def test_keeping_your_own_slug_is_not_a_collision(client, auth_headers):
     assert response.status_code == 200
 
 
+def test_an_address_can_be_given_up_when_others_have_none(
+    client, auth_headers, db_session, user, other_user
+):
+    user.profile_slug = "ada"
+    other_user.profile_slug = None
+    db_session.commit()
+
+    response = client.patch("/auth/me/profile", json={"profile_slug": None},
+                            headers=auth_headers)
+
+    # Having no address is not an address, so any number of accounts share it.
+    assert response.status_code == 200
+    assert response.json()["profile_slug"] is None
+
+
+def test_a_published_profile_cannot_give_up_its_address(
+    client, auth_headers, db_session, user, other_user
+):
+    user.profile_slug = "ada"
+    user.profile_is_public = True
+    db_session.commit()
+
+    response = client.patch("/auth/me/profile", json={"profile_slug": None},
+                            headers=auth_headers)
+
+    assert response.status_code == 400
+    db_session.refresh(user)
+    assert user.profile_slug == "ada"
+
+
 def test_a_reserved_slug_is_refused(client, auth_headers):
     response = client.patch("/auth/me/profile", json={"profile_slug": "settings"},
                             headers=auth_headers)

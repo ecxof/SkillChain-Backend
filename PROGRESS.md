@@ -16,11 +16,11 @@ returning to this project after a break.
 | **Next action** | Cut `feature/remaining-project-docs` from `main` and work through §6, corrections first |
 | **Branch** | `main`. Phase K goes on a new branch cut from it. `git status -sb` shows whether any commit is still unpushed |
 | **Merged so far** | 8 pull requests, plus the attestation, pipeline, route and sign-in work that went straight to `main` (§3) |
-| **Tests** | 366 passing (`pytest`, about 20 s) |
+| **Tests** | 368 passing (`pytest`, about 20 s) |
 | **Runtime** | Python 3.14.6 · FastAPI 0.136 · SQLAlchemy 2.0 · PostgreSQL 18 (Docker) · git 2.49 |
 | **Working endpoints** | The whole API: OAuth and `/auth/me`, profile settings, the project routes, the public profile, report and attestation routes, and the well-known signing key |
 | **Not yet built** | `docs/` 06 wireframes, 08 testing, 09 verifying a report, 10 authorship signals |
-| **Known defects** | Six, none blocking; listed in §7 with file and line |
+| **Known defects** | Five, none blocking; listed in §7 with file and line |
 
 ---
 
@@ -360,7 +360,7 @@ request description; §6 lists them.
 | `services/analysis_service.py` | **Complete** — `run_pipeline`, status transitions, failure capture |
 | `services/profile_service.py` | **Complete** — public skill aggregation, computed on read |
 | `scripts/upgrade_timestamps.py` | **Complete** — scheduled job completing pending Bitcoin anchors |
-| `tests/` | 366 tests across auth, schemas, ingestion, authorship, analysis, attestation, timestamping, the pipeline, profiles and every route |
+| `tests/` | 368 tests across auth, schemas, ingestion, authorship, analysis, attestation, timestamping, the pipeline, profiles and every route |
 | `docs/` | **Partial** — 01, 02, 03, 04, 05, 07 merged; 06, 08, 09, 10 not written |
 
 ---
@@ -429,7 +429,7 @@ document once more as you correct it.
   state. §7.3: the `nonce` query parameter, the `{code, state, nonce}` callback body, and
   the account-matching paragraph. §7.5: the attestation `verify_commands` description and its
   link to §7.7, which has nothing left to point at once the bullet goes. §7.7: delete the
-  verify-command bullet; the profile-slug bullet is still true.
+  section, whose only remaining bullet is the verify-command one.
 - **02 and 05** were checked against the same commits and need nothing. 02 says only that
   sign-in is OAuth with Google and GitHub. 05's activity diagram says "missing, or private" for
   a 404, which stays true, and its class diagram abbreviates signatures, as
@@ -499,7 +499,7 @@ into the walk would buy coverage of parsing that is tested a layer down.
 
 ### After Phase K
 
-Beyond the documents, what remains is the six known defects (§7), the open decisions (§8), and
+Beyond the documents, what remains is the five known defects (§7), the open decisions (§8), and
 the React and Vite frontend that 06 draws. No frontend exists yet; CORS already allows
 `http://localhost:5173` and `http://localhost:3000`. Two of the decisions change what gets
 built: whether to support private repositories, which needs a different GitHub grant, and
@@ -512,10 +512,6 @@ where this is hosted, since the signing key and the log need storage that surviv
 Recorded here the moment they are found, so none depends on anyone remembering it. None blocks
 the documents.
 
-- **A profile address cannot be cleared.** `routes/auth.py:193` checks uniqueness without
-  excluding `None`, so `{"profile_slug": null}` matches every other account without an
-  address and is refused with `409 The profile URL 'None' is already taken`. Skip the check
-  for `None` and add a test.
 - **Failed publication is never retried.** `services/analysis_service.py:137` and `:159`
   record `failed` attestation and timestamp states, and nothing retries them, although the
   module docstring says they "can be retried later". `scripts/upgrade_timestamps.py`
