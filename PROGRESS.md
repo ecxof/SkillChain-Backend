@@ -16,7 +16,7 @@ returning to this project after a break.
 | **Next action** | Cut `feature/remaining-project-docs` from `main` and work through §6, corrections first |
 | **Branch** | `main`. Phase K goes on a new branch cut from it. `git status -sb` shows whether any commit is still unpushed |
 | **Merged so far** | 8 pull requests, plus the attestation, pipeline, route and sign-in work that went straight to `main` (§3) |
-| **Tests** | 368 passing (`pytest`, about 20 s) |
+| **Tests** | 369 passing (`pytest`, about 20 s) |
 | **Runtime** | Python 3.14.6 · FastAPI 0.136 · SQLAlchemy 2.0 · PostgreSQL 18 (Docker) · git 2.49 |
 | **Working endpoints** | The whole API: OAuth and `/auth/me`, profile settings, the project routes, the public profile, report and attestation routes, and the well-known signing key |
 | **Not yet built** | `docs/` 06 wireframes, 08 testing, 09 verifying a report, 10 authorship signals |
@@ -360,7 +360,7 @@ request description; §6 lists them.
 | `services/analysis_service.py` | **Complete** — `run_pipeline`, status transitions, failure capture |
 | `services/profile_service.py` | **Complete** — public skill aggregation, computed on read |
 | `scripts/upgrade_timestamps.py` | **Complete** — scheduled job completing pending Bitcoin anchors |
-| `tests/` | 368 tests across auth, schemas, ingestion, authorship, analysis, attestation, timestamping, the pipeline, profiles and every route |
+| `tests/` | 369 tests across auth, schemas, ingestion, authorship, analysis, attestation, timestamping, the pipeline, profiles and every route |
 | `docs/` | **Partial** — 01, 02, 03, 04, 05, 07 merged; 06, 08, 09, 10 not written |
 
 ---

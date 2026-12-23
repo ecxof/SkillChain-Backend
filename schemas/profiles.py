@@ -38,6 +38,15 @@ class ProfileSettingsUpdate(BaseModel):
             raise ValueError(f"'{slug}' is reserved")
         return slug
 
+    # Defaults are not validated, so leaving the field out is still allowed;
+    # only an explicit null, which the column cannot hold, reaches the error.
+    @field_validator("profile_is_public")
+    @classmethod
+    def _not_null(cls, is_public: bool | None) -> bool:
+        if is_public is None:
+            raise ValueError("use true or false, or leave the field out")
+        return is_public
+
 
 class ProfileSkillOut(BaseModel):
     skill_name: str

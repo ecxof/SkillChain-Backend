@@ -104,6 +104,20 @@ def test_a_profile_can_be_published_and_taken_down_again(client, auth_headers):
     assert withdrawn["profile_slug"] == "ada"
 
 
+def test_public_or_not_has_no_third_answer(client, auth_headers, db_session, user):
+    user.profile_slug = "ada"
+    user.profile_is_public = True
+    db_session.commit()
+
+    response = client.patch("/auth/me/profile", json={"profile_is_public": None},
+                            headers=auth_headers)
+
+    assert response.status_code == 422
+    assert "true or false" in response.text
+    db_session.refresh(user)
+    assert user.profile_is_public is True
+
+
 def test_fields_left_out_are_left_alone(client, auth_headers):
     client.patch("/auth/me/profile",
                  json={"profile_slug": "ada", "profile_is_public": True},

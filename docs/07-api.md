@@ -130,16 +130,17 @@ unchanged.
 | Field | Rules |
 |---|---|
 | `profile_slug` | 3–39 characters: lowercase letters, digits and single hyphens, not starting or ending with a hyphen. Stored lowercased. Words the frontend routes on — `admin`, `api`, `auth`, `dashboard`, `login`, `logout`, `me`, `new`, `profile`, `profiles`, `project`, `projects`, `public`, `report`, `reports`, `settings`, `signup`, `skillchain`, `verify` — are reserved. `null` gives the address up |
-| `profile_is_public` | Publishing requires an address |
+| `profile_is_public` | `true` or `false`, not `null`. Publishing requires an address |
 
 Responds with the updated account, as `GET /auth/me`.
 
 Errors:
 
 - `409` — the address belongs to someone else.
-- `400` — publishing without an address, or giving up the address of a published profile. A public profile with nowhere to be served would be
-  silently invisible, so the request is refused rather than accepted as a no-op.
-- `422` — an invalid or reserved slug, or an unknown field.
+- `400` — publishing without an address, or giving up the address of a published profile. A public
+  profile with nowhere to be served would be silently invisible, so the request is refused
+  rather than accepted as a no-op.
+- `422` — an invalid or reserved slug, a `null` `profile_is_public`, or an unknown field.
 
 Withdrawing a profile keeps its address, so a profile that is published again returns at the
 same URL.
